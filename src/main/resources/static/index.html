@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+    <title>TicTacToe</title>
+</head>
+
+<body onload="newGame()">
+    <div class="wrapper">
+
+        <div>
+            <h1>TicTacToe</h1>
+        </div>
+
+        <div>
+            <button class="new_game_button" onclick="newGame()">New game</button>
+        </div>
+        <div class="board">
+            <div class="row">
+                <button class="board_button" data-row="0" data-col="0" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="0" data-col="1" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="0" data-col="2" onclick="pressButton(this)"> </button>
+            </div>
+            <div class="row">
+                <button class="board_button" data-row="1" data-col="0" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="1" data-col="1" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="1" data-col="2" onclick="pressButton(this)"> </button>
+            </div>
+            <div class="row">
+                <button class="board_button" data-row="2" data-col="0" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="2" data-col="1" onclick="pressButton(this)"> </button>
+                <button class="board_button" data-row="2" data-col="2" onclick="pressButton(this)"> </button>
+            </div>
+        </div>
+
+        <h2>Status:</h2>
+        <h2 class="message"></h2>
+    </div>
+</body>
+
+</html>
+
+<script>
+    const endpoint = "http://localhost:8080/game";
+    
+    let message = '';
+    let status = true;
+
+    const game = {
+        uuid: null,
+        board: { field: [[0,0,0], [0,0,0], [0,0,0]] }
+    };
+
+    async function newGame(){
+        try{
+            const data = await newGameRequest();
+            fillGame(data);
+            message = 'Your turn';
+            status = true;
+            drawField();
+
+        }
+        catch(e){
+            console.error(e);
+        }
+    }
+
+    async function pressButton(button) {
+        if(button.textContent !== '' || !status) return;
+        const row = parseInt(button.getAttribute('data-row'));
+        const col = parseInt(button.getAttribute('data-col'));
+        game.board.field[row][col] = 1;
+        try{
+            const data = await makeMoveRequest();
+            fillGame(data);
+            checkField();
+            drawField();
+
+        }
+        catch(e){
+            console.error(e);
+        }
+    }
+
+    async function fillGame(data) {
+        game.uuid = data.uuid;
+        game.board = data.board;
+    }
+
+    function drawField() {
+        const messageElement = document.querySelector('.message');
+        messageElement.textContent = message;
+        const buttons = document.querySelectorAll('.board_button');
+        buttons.forEach(button => {
+            const row = parseInt(button.getAttribute('data-row'));
+            const col = parseInt(button.getAttribute('data-col'));
+
+            const value = game.board.field[row]?.[col];
+
+            if (value > 0) {
+                button.textContent = 'X';
+                button.style.color = '#e74c3c';
+            } else if (value < 0) {
+                button.textContent = 'O';
+                button.style.color = '#3498db';
+            } else {
+                button.textContent = '';
+                button.style.color = '';
+            }
+
+        });
+    }
+
+    async function newGameRequest() {
+        try {
+            const response = await fetch(endpoint + "/new", { method: "POST" });
+            const data = await response.json();
+            return data;
+        } catch (error) {
+            console.error('Ошибка:', error);
+        }
+    }
+
+    async function makeMoveRequest() {
+        try {
+            const response = await fetch(endpoint + "/" + game.uuid,
+                {
+                    method: "POST",
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(game)
+                });
+            const data = await response.json();
+            return data;
+        } catch (error) {
+            console.error('Ошибка:', error);
+        }
+    }
+
+    function fullScore(score){
+        if(score == 3 || score == -3){
+            setStatus(score);
+            return true;
+        }
+        return false;
+    }
+
+    function setStatus(score){
+        if(score > 0){
+            message = "You win!";
+            status = false;
+            return;
+        } 
+        if(score < 0){
+            message = "You lose :(";
+            status = false;
+            return;
+        } 
+        message = "Your turn";
+    }
+
+    function checkField(){
+        const scores = Array(5).fill(0);
+        var full = true;
+        for(var i = 0 ; i < 3 ; i++){
+            var rowValue = 0;
+            for(var j = 0 ; j < 3 ; j++){
+                var value = game.board.field[i][j];
+                if(value == 0) full = false;
+                rowValue += value;
+                scores[j] += value;
+                if(i == j) scores[3] += value;
+                if (i + j == 2 ) scores[4] += value;
+            }
+            if(fullScore(rowValue)) return;
+
+        }
+        scores.forEach((score) => {
+            if (fullScore(score)){
+                return;
+            }
+        })
+        if(full){
+            message = "Draw"
+            status = false;
+        }
+        return;
+    }
+
+
+</script>
+
+<style>
+    .board_button {
+        width: 100px;
+        height: 100px;
+
+        vertical-align: top;
+        font-size: 40px;
+    }
+
+    .new_game_button {}
+
+    .wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+</style>
